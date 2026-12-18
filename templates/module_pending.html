@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}{{ module_name }} | API Security Assessment Center{% endblock %}
+{% block page_heading %}{{ module_name }}{% endblock %}
+{% block page_subheading %}Scheduled for {{ phase_label }}{% endblock %}
+
+{% block content %}
+<div class="card cyber-card">
+    <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2">{{ phase_label }}</span>
+            <h2 class="h5 mb-0 text-light">{{ module_name }}</h2>
+        </div>
+        <p class="text-secondary mb-3">{{ module_summary }}</p>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-outline-info btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Return to Dashboard
+        </a>
+    </div>
+</div>
+{% endblock %}

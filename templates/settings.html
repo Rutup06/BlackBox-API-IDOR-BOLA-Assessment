@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Settings | API Security Assessment Center{% endblock %}
+{% block page_heading %}Platform Security &amp; Testing Limits{% endblock %}
+{% block page_subheading %}Active safety guardrails loaded from environment configuration{% endblock %}
+
+{% block content %}
+<div class="card cyber-card">
+    <div class="card-header cyber-card-header">
+        <i class="bi bi-shield-check me-2 text-info"></i>Active Safe Testing Policy
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark align-middle mb-0 cyber-table">
+                <thead>
+                    <tr>
+                        <th>Configuration Key</th>
+                        <th>Current Value</th>
+                        <th>Purpose</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>MAX_TEST_IDS_PER_RUN</code></td>
+                        <td><span class="badge bg-info-subtle text-info">{{ safe_limits.MAX_TEST_IDS_PER_RUN }}</span></td>
+                        <td class="text-secondary">Caps object ID test cases per run to prevent unlimited enumeration.</td>
+                    </tr>
+                    <tr>
+                        <td><code>DEFAULT_REQUEST_TIMEOUT</code></td>
+                        <td><span class="badge bg-info-subtle text-info">{{ safe_limits.DEFAULT_REQUEST_TIMEOUT }} s</span></td>
+                        <td class="text-secondary">Prevents hung connections during local/lab API testing.</td>
+                    </tr>
+                    <tr>
+                        <td><code>DEFAULT_REQUEST_DELAY</code></td>
+                        <td><span class="badge bg-info-subtle text-info">{{ safe_limits.DEFAULT_REQUEST_DELAY }} s</span></td>
+                        <td class="text-secondary">Enforces polite pacing between sequential test requests.</td>
+                    </tr>
+                    <tr>
+                        <td><code>MAX_CONSECUTIVE_ERRORS</code></td>
+                        <td><span class="badge bg-info-subtle text-info">{{ safe_limits.MAX_CONSECUTIVE_ERRORS }}</span></td>
+                        <td class="text-secondary">Aborts test runs automatically on repeated HTTP 429 or network errors.</td>
+                    </tr>
+                    <tr>
+                        <td><code>ALLOW_PRIVATE_LAB_TARGETS</code></td>
+                        <td><span class="badge bg-success-subtle text-success">{{ safe_limits.ALLOW_PRIVATE_LAB_TARGETS }}</span></td>
+                        <td class="text-secondary">Restricts target execution to localhost and private RFC1918 lab ranges.</td>
+                    </tr>
+                    <tr>
+                        <td><code>WTF_CSRF_ENABLED</code></td>
+                        <td><span class="badge bg-success-subtle text-success">{{ safe_limits.WTF_CSRF_ENABLED }}</span></td>
+                        <td class="text-secondary">Enforces CSRF tokens across all state-changing dashboard requests.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | API Security Assessment Center{% endblock %}
+{% block page_heading %}API Security Assessment Center{% endblock %}
+{% block page_subheading %}Live telemetry sourced directly from SQLite assessment records{% endblock %}
+
+{% block content %}
+<div class="alert cyber-notice d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4" role="alert">
+    <div class="d-flex align-items-center">
+        <i class="bi bi-shield-exclamation fs-4 text-info me-3"></i>
+        <div>
+            <strong>Authorized Scope Policy:</strong> Only localhost, private lab environments, and explicitly authorized targets may be tested. Unconfirmed targets are blocked from active requests.
+        </div>
+    </div>
+    <span class="badge bg-dark border border-info-subtle text-info">Targets Configured: {{ stats.total_targets }}</span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card cyber-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="stat-label">Total Endpoints</span>
+                    <i class="bi bi-diagram-3 text-info"></i>
+                </div>
+                <div class="stat-value mt-2">{{ stats.total_endpoints }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card cyber-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="stat-label">Total Requests</span>
+                    <i class="bi bi-arrow-left-right text-primary"></i>
+                </div>
+                <div class="stat-value mt-2">{{ stats.total_requests }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card cyber-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="stat-label">Tests Completed</span>
+                    <i class="bi bi-check2-circle text-success"></i>
+                </div>
+                <div class="stat-value mt-2">{{ stats.tests_completed }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card cyber-card h-100 border-danger-subtle">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="stat-label">Confirmed Findings</span>
+                    <i class="bi bi-shield-x text-danger"></i>
+                </div>
+                <div class="stat-value text-danger mt-2">{{ stats.confirmed_findings }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card cyber-card h-100 border-warning-subtle">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="stat-label">Potential Findings</span>
+                    <i class="bi bi-exclamation-diamond text-warning"></i>
+                </div>
+                <div class="stat-value text-warning mt-2">{{ stats.potential_findings }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="card cyber-card h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <span class="stat-label">Inconclusive Tests</span>
+                    <i class="bi bi-question-circle text-secondary"></i>
+                </div>
+                <div class="stat-value text-secondary mt-2">{{ stats.inconclusive_tests }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6 col-xl-3">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-bar-chart me-2 text-info"></i>Vulnerability Severity
+            </div>
+            <div class="card-body chart-container">
+                <canvas id="severityChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 col-xl-3">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-pie-chart me-2 text-info"></i>Test Result Distribution
+            </div>
+            <div class="card-body chart-container">
+                <canvas id="resultChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 col-xl-3">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-check2-square me-2 text-info"></i>Endpoint Testing Status
+            </div>
+            <div class="card-body chart-container">
+                <canvas id="endpointStatusChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 col-xl-3">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-activity me-2 text-info"></i>Recent Testing Activity
+            </div>
+            <div class="card-body chart-container">
+                <canvas id="activityChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-bug me-2 text-danger"></i>Recent Findings</span>
+                <a href="{{ url_for('findings_view') }}" class="btn btn-sm btn-outline-info">View All</a>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_findings %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Title</th>
+                                <th>Type</th>
+                                <th>Severity</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for finding in recent_findings %}
+                            <tr>
+                                <td>{{ finding.title }}</td>
+                                <td><span class="small text-secondary">{{ finding.vulnerability_type }}</span></td>
+                                <td><span class="badge bg-secondary">{{ finding.severity }}</span></td>
+                                <td><span class="small">{{ finding.verification_status }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-secondary">
+                    <i class="bi bi-inbox fs-3 d-block mb-2 text-info"></i>
+                    No vulnerability findings recorded in SQLite yet. Run an authorized assessment to populate findings.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history me-2 text-info"></i>Recent Test Activity</span>
+                <a href="{{ url_for('request_testing_view') }}" class="btn btn-sm btn-outline-info">Request Console</a>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_runs %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Run ID</th>
+                                <th>Test Type</th>
+                                <th>Status</th>
+                                <th>Started (UTC)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for run in recent_runs %}
+                            <tr>
+                                <td><a href="{{ url_for('test_run_detail_view', run_id=run.id) }}" class="text-info text-decoration-none">#{{ run.id }}</a></td>
+                                <td>{{ run.test_type }}</td>
+                                <td><span class="badge bg-info-subtle text-info">{{ run.status }}</span></td>
+                                <td class="small text-secondary">{{ run.started_at.strftime('%Y-%m-%d %H:%M') if run.started_at else '-' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-secondary">
+                    <i class="bi bi-terminal fs-3 d-block mb-2 text-info"></i>
+                    No test runs executed yet. Configure targets and endpoints, then run parameter or auth testing.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script id="dashboard-chart-data" type="application/json">{{ charts|tojson }}</script>
+{% endblock %}

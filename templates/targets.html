@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+
+{% block title %}Target Configuration | API Security Assessment Center{% endblock %}
+{% block page_heading %}Target Configuration{% endblock %}
+{% block page_subheading %}Define authorized localhost or private lab applications and API base URLs{% endblock %}
+
+{% block content %}
+<div class="alert cyber-notice border-warning-subtle mb-4" role="alert">
+    <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-exclamation-triangle-fill text-warning fs-4 mt-1"></i>
+        <div>
+            <h2 class="h6 fw-bold text-warning mb-1">Authorization &amp; Safe-Scope Restriction</h2>
+            <p class="mb-0 small text-light">
+                Only test applications running on <code>localhost</code>, <code>127.0.0.1</code>, private RFC1918 lab networks, or targets for which you hold explicit written authorization. Public internet targets, embedded URL credentials, and link-local metadata addresses (<code>169.254.0.0/16</code>) are automatically blocked.
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Add Target Form -->
+    <div class="col-lg-5">
+        <div class="card cyber-card">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-plus-circle me-2 text-info"></i>Configure New Target
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('targets_view') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="targetName" class="form-label small text-secondary">Target Name *</label>
+                        <input type="text" class="form-control bg-dark text-light border-secondary" id="targetName" name="name" placeholder="e.g. Local Mock Lab API" required maxlength="120">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="appUrl" class="form-label small text-secondary">Target Application URL (Optional)</label>
+                        <input type="url" class="form-control bg-dark text-light border-secondary" id="appUrl" name="app_url" placeholder="http://localhost:3000">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="baseUrl" class="form-label small text-secondary">Target API Base URL *</label>
+                        <input type="url" class="form-control bg-dark text-light border-secondary" id="baseUrl" name="base_url" placeholder="http://localhost:3000/api" required>
+                        <div class="form-text text-secondary">Must use http:// or https:// on localhost or an authorized private lab IP.</div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label for="timeoutSeconds" class="form-label small text-secondary">HTTP Timeout (s)</label>
+                            <input type="number" class="form-control bg-dark text-light border-secondary" id="timeoutSeconds" name="timeout_seconds" value="10" min="1" max="30" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="environmentType" class="form-label small text-secondary">Environment</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="environmentType" name="environment_type">
+                                <option value="localhost" selected>Localhost Lab</option>
+                                <option value="private_lab">Private Network Lab</option>
+                                <option value="staging_authorized">Authorized Staging</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="scopeNotes" class="form-label small text-secondary">Authorized Scope &amp; Environment Details</label>
+                        <textarea class="form-control bg-dark text-light border-secondary" id="scopeNotes" name="authorized_scope_notes" rows="2" placeholder="Document owner approval, test window, and synthetic test accounts permitted."></textarea>
+                    </div>
+
+                    <div class="form-check mb-3 p-3 rounded border border-info-subtle bg-dark">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" id="authConfirmed" name="authorization_confirmed" value="1">
+                        <label class="form-check-label small text-light" for="authConfirmed">
+                            I confirm this target is a local/private lab or I have explicit authorization to test it.
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-save me-1"></i> Save Target Configuration
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Configured Targets Table -->
+    <div class="col-lg-7">
+        <div class="card cyber-card">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-bullseye me-2 text-info"></i>Configured Targets ({{ targets|length }})</span>
+                <a href="{{ url_for('endpoints_view') }}" class="btn btn-sm btn-outline-info">
+                    Manage Endpoints <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+            <div class="card-body p-0">
+                {% if targets %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Target</th>
+                                <th>API Base URL</th>
+                                <th>Timeout</th>
+                                <th>Authorization</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for target in targets %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-light">{{ target.name }}</div>
+                                    <div class="small text-secondary">{{ target.environment_type }}</div>
+                                    {% if target.authorized_scope_notes %}
+                                    <div class="small text-info text-truncate" style="max-width: 200px;" title="{{ target.authorized_scope_notes }}">{{ target.authorized_scope_notes }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <code class="small text-info">{{ target.base_url }}</code>
+                                    {% if target.app_url %}
+                                    <div class="small text-secondary">App: {{ target.app_url }}</div>
+                                    {% endif %}
+                                </td>
+                                <td>{{ target.timeout_seconds }}s</td>
+                                <td>
+                                    {% if target.authorization_confirmed %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                        <i class="bi bi-check-circle me-1"></i>Confirmed
+                                    </span>
+                                    {% else %}
+                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                        <i class="bi bi-lock me-1"></i>Unconfirmed
+                                    </span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm btn-outline-info me-1 js-edit-target"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editTargetModal"
+                                        data-id="{{ target.id }}"
+                                        data-name="{{ target.name }}"
+                                        data-app-url="{{ target.app_url or '' }}"
+                                        data-base-url="{{ target.base_url }}"
+                                        data-timeout="{{ target.timeout_seconds }}"
+                                        data-env="{{ target.environment_type }}"
+                                        data-notes="{{ target.authorized_scope_notes or '' }}"
+                                        data-confirmed="{{ '1' if target.authorization_confirmed else '0' }}"
+                                    >
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <form method="POST" action="{{ url_for('delete_target_route', target_id=target.id) }}" class="d-inline js-confirm-delete" data-confirm="Delete target '{{ target.name }}' and all its endpoints?">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-secondary">
+                    <i class="bi bi-hdd-network fs-3 d-block mb-2 text-info"></i>
+                    No targets configured yet. Add a localhost or authorized private lab target to begin.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Authorized Synthetic Test Accounts (Encrypted) -->
+<div class="row g-4 mt-1">
+    <div class="col-lg-5">
+        <div class="card cyber-card">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-person-badge me-2 text-info"></i>Add Authorized Test Account
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('create_account_route') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-3">
+                        <label for="acctTarget" class="form-label small text-secondary">Target *</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="acctTarget" name="target_id" required>
+                            <option value="">Select target...</option>
+                            {% for target in targets %}
+                            <option value="{{ target.id }}">{{ target.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label for="acctLabel" class="form-label small text-secondary">Account Label *</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="acctLabel" name="label" placeholder="Account A" required maxlength="80">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="acctOwnerId" class="form-label small text-secondary">Expected Owner ID</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="acctOwnerId" name="expected_owner_id" placeholder="101" maxlength="120">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label for="acctAuthType" class="form-label small text-secondary">Auth Type</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="acctAuthType" name="auth_type">
+                                <option value="bearer" selected>Bearer Token</option>
+                                <option value="cookie">Session Cookie</option>
+                                <option value="header">Custom Header</option>
+                                <option value="none">Unauthenticated Placeholder</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="acctHeaderName" class="form-label small text-secondary">Header Name</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="acctHeaderName" name="header_name" value="Authorization" maxlength="80">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="acctCredential" class="form-label small text-secondary">Synthetic Token / Cookie (Encrypted at Rest)</label>
+                        <input type="password" class="form-control bg-dark text-light border-secondary" id="acctCredential" name="credential" placeholder="Enter synthetic test token or session cookie" autocomplete="off">
+                        <div class="form-text text-secondary">Encrypted with Fernet in SQLite; never displayed in plain text or logs.</div>
+                    </div>
+                    <button type="submit" class="btn btn-outline-info w-100" {% if not targets %}disabled{% endif %}>
+                        <i class="bi bi-lock-fill me-1"></i> Store Encrypted Test Account
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-people me-2 text-info"></i>Configured Test Accounts ({{ accounts|length }})</span>
+                <a href="{{ url_for('request_testing_view') }}" class="btn btn-sm btn-outline-info">
+                    <i class="bi bi-send me-1"></i> Request Console
+                </a>
+            </div>
+            <div class="card-body p-0">
+                {% if accounts %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Label</th>
+                                <th>Target</th>
+                                <th>Owner ID</th>
+                                <th>Auth</th>
+                                <th>Credential</th>
+                                <th class="text-end">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for acct in accounts %}
+                            <tr>
+                                <td class="fw-semibold">{{ acct.label }}</td>
+                                <td class="small">{{ acct.target.name if acct.target else '-' }}</td>
+                                <td><code>{{ acct.expected_owner_id or '-' }}</code></td>
+                                <td class="small">{{ acct.auth_type }} ({{ acct.header_name }})</td>
+                                <td>
+                                    {% if acct.encrypted_credential %}
+                                    <span class="badge bg-success-subtle text-success"><i class="bi bi-shield-lock me-1"></i>Encrypted [REDACTED]</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">None</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <form method="POST" action="{{ url_for('delete_account_route', account_id=acct.id) }}" class="d-inline js-confirm-delete" data-confirm="Delete test account '{{ acct.label }}'?">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-secondary">
+                    No test accounts stored yet. Add Account A and Account B synthetic sessions for authorization testing.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Target Modal -->
+<div class="modal fade" id="editTargetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content bg-dark text-light border-secondary">
+            <form method="POST" id="editTargetForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title"><i class="bi bi-pencil-square me-2 text-info"></i>Edit Target</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editTargetName" class="form-label small text-secondary">Target Name *</label>
+                        <input type="text" class="form-control bg-dark text-light border-secondary" id="editTargetName" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editAppUrl" class="form-label small text-secondary">Application URL</label>
+                        <input type="url" class="form-control bg-dark text-light border-secondary" id="editAppUrl" name="app_url">
+                    </div>
+                    <div class="mb-3">
+                        <label for="editBaseUrl" class="form-label small text-secondary">API Base URL *</label>
+                        <input type="url" class="form-control bg-dark text-light border-secondary" id="editBaseUrl" name="base_url" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label for="editTimeout" class="form-label small text-secondary">Timeout (s)</label>
+                            <input type="number" class="form-control bg-dark text-light border-secondary" id="editTimeout" name="timeout_seconds" min="1" max="30" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="editEnv" class="form-label small text-secondary">Environment</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="editEnv" name="environment_type">
+                                <option value="localhost">Localhost Lab</option>
+                                <option value="private_lab">Private Network Lab</option>
+                                <option value="staging_authorized">Authorized Staging</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editNotes" class="form-label small text-secondary">Scope Notes</label>
+                        <textarea class="form-control bg-dark text-light border-secondary" id="editNotes" name="authorized_scope_notes" rows="2"></textarea>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="editAuthConfirmed" name="authorization_confirmed" value="1">
+                        <label class="form-check-label small" for="editAuthConfirmed">
+                            Authorization confirmed for controlled security testing
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/targets.js') }}"></script>
+{% endblock %}

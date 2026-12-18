@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Reports | API Security Assessment Center{% endblock %}
+{% block page_heading %}Security Assessment Reports &amp; Exports{% endblock %}
+{% block page_subheading %}Generate 16-section assessment reports, Responsible Disclosure advisories, and Postman collections{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <!-- Standard 16-section Assessment Report -->
+    <div class="col-lg-4">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-file-earmark-plus me-2 text-info"></i>Assessment Report (16 Sections)
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('generate_report_route') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="repTitle" class="form-label small text-secondary">Report Title *</label>
+                        <input type="text" class="form-control bg-dark text-light border-secondary" id="repTitle" name="report_title" value="Black-Box API IDOR/BOLA Security Assessment Report" required maxlength="150">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="repAssessor" class="form-label small text-secondary">Assessor / Analyst Name</label>
+                        <input type="text" class="form-control bg-dark text-light border-secondary" id="repAssessor" name="assessor_name" value="Cybersecurity Assessment Intern" maxlength="100">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="repTarget" class="form-label small text-secondary">Target Scope</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="repTarget" name="target_id">
+                            <option value="">All Configured Targets</option>
+                            {% for t in targets %}
+                            <option value="{{ t.id }}">{{ t.name }} ({{ t.base_url }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label for="repFormat" class="form-label small text-secondary">Output Format</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="repFormat" name="report_format">
+                                <option value="both" selected>Markdown + PDF</option>
+                                <option value="markdown">Markdown (.md)</option>
+                                <option value="pdf">PDF (.pdf)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="repPrefix" class="form-label small text-secondary">Filename Prefix</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="repPrefix" name="filename_prefix" value="api_assessment_report" maxlength="50">
+                        </div>
+                    </div>
+
+                    <div class="alert cyber-notice py-2 px-3 small mb-3">
+                        <i class="bi bi-terminal me-1 text-info"></i>
+                        Includes sanitized authenticated &amp; unauthenticated cURL commands and excludes all secrets.
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-file-earmark-check me-1"></i> Generate Assessment Report
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dedicated Responsible Vulnerability Disclosure Report -->
+    <div class="col-lg-4">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-shield-exclamation me-2 text-warning"></i>Responsible Disclosure Report
+            </div>
+            <div class="card-body d-flex flex-column justify-content-between">
+                <form method="POST" action="{{ url_for('generate_disclosure_report_route') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="discFinding" class="form-label small text-secondary">Finding Scope</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="discFinding" name="finding_id">
+                            <option value="">All Confirmed &amp; Potential Findings</option>
+                            {% for f in findings %}
+                            <option value="{{ f.id }}">#{{ f.id }} — {{ f.title }} ({{ f.severity }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="discAssessor" class="form-label small text-secondary">Researcher / Intern Name</label>
+                        <input type="text" class="form-control bg-dark text-light border-secondary" id="discAssessor" name="assessor_name" value="Security Research Intern" maxlength="100">
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6">
+                            <label for="discFormat" class="form-label small text-secondary">Format</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="discFormat" name="report_format">
+                                <option value="both" selected>Markdown + PDF</option>
+                                <option value="markdown">Markdown (.md)</option>
+                                <option value="pdf">PDF (.pdf)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="discPrefix" class="form-label small text-secondary">Prefix</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="discPrefix" name="filename_prefix" value="responsible_disclosure" maxlength="50">
+                        </div>
+                    </div>
+
+                    <div class="alert cyber-notice py-2 px-3 small mb-3">
+                        Dedicated advisory format with Preconditions, Expected vs. Actual response, PoC, sanitized cURLs, CVSS 3.1, and Disclosure Statement.
+                    </div>
+
+                    <button type="submit" class="btn btn-outline-warning w-100" {% if not findings %}disabled{% endif %}>
+                        <i class="bi bi-file-earmark-lock me-1"></i> Generate Disclosure Report
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Downloadable Postman Collection JSON -->
+    <div class="col-lg-4">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-box-arrow-down me-2 text-info"></i>Postman Collection Export (JSON)
+            </div>
+            <div class="card-body d-flex flex-column justify-content-between">
+                <form method="GET" action="{{ url_for('download_postman_collection_route') }}">
+                    <div class="mb-3">
+                        <label for="pmTarget" class="form-label small text-secondary">Target Scope (Optional)</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="pmTarget" name="target_id">
+                            <option value="">Default / First Configured Target</option>
+                            {% for t in targets %}
+                            <option value="{{ t.id }}">{{ t.name }} ({{ t.base_url }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="pmEndpoint" class="form-label small text-secondary">Endpoint (Optional)</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="pmEndpoint" name="endpoint_id">
+                            <option value="">Default / First Configured Endpoint</option>
+                            {% for ep in endpoints %}
+                            <option value="{{ ep.id }}">[{{ ep.http_method }}] {{ ep.endpoint_url }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="p-3 rounded bg-dark border border-secondary-subtle small text-secondary mb-3">
+                        <div class="fw-semibold text-light mb-1">Included Synthetic Requests:</div>
+                        <ul class="mb-0 ps-3">
+                            <li>Unauthenticated request</li>
+                            <li>Account A &amp; Account B requests</li>
+                            <li>Own-object authorization test</li>
+                            <li>Cross-account BOLA test</li>
+                            <li>Secure endpoint retest</li>
+                        </ul>
+                    </div>
+
+                    <button type="submit" class="btn btn-outline-info w-100">
+                        <i class="bi bi-filetype-json me-1"></i> Download Postman Collection (.json)
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Generated Reports Table -->
+<div class="card cyber-card">
+    <div class="card-header cyber-card-header">
+        <i class="bi bi-folder2-open me-2 text-info"></i>Generated Reports ({{ reports|length }})
+    </div>
+    <div class="card-body p-0">
+        {% if reports %}
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                <thead>
+                    <tr>
+                        <th>Filename</th>
+                        <th>Format</th>
+                        <th>Size</th>
+                        <th>Generated</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rep in reports %}
+                    <tr>
+                        <td><code class="small text-light">{{ rep.filename }}</code></td>
+                        <td><span class="badge bg-info-subtle text-info">{{ rep.format }}</span></td>
+                        <td class="small">{{ rep.size_kb }} KB</td>
+                        <td class="small text-secondary">{{ rep.modified_utc }}</td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ url_for('download_report_route', filename=rep.filename) }}" class="btn btn-sm btn-outline-info me-1">
+                                <i class="bi bi-download"></i> Download
+                            </a>
+                            <form method="POST" action="{{ url_for('delete_report_route', filename=rep.filename) }}" class="d-inline js-confirm-delete" data-confirm="Delete report '{{ rep.filename }}'?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-secondary">
+            <i class="bi bi-file-earmark-text fs-3 d-block mb-2 text-info"></i>
+            No reports generated yet. Generate an assessment or responsible disclosure report above.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/findings.js') }}"></script>
+{% endblock %}

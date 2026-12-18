@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block title %}API Endpoints | API Security Assessment Center{% endblock %}
+{% block page_heading %}API Endpoint Inventory{% endblock %}
+{% block page_subheading %}Document API endpoints manually or import JSON/CSV definitions for authorized testing{% endblock %}
+
+{% block content %}
+{% if not targets %}
+<div class="alert alert-warning d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <i class="bi bi-info-circle me-2"></i>
+        <strong>No targets configured yet.</strong> Please configure an authorized target first before adding API endpoints.
+    </div>
+    <a href="{{ url_for('targets_view') }}" class="btn btn-sm btn-warning">Configure Target</a>
+</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <!-- Add Endpoint Form -->
+    <div class="col-lg-7">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-plus-square me-2 text-info"></i>Add API Endpoint</span>
+                <button type="button" id="loadExampleEndpointBtn" class="btn btn-sm btn-outline-info">
+                    <i class="bi bi-lightning me-1"></i> Fill Example
+                </button>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('endpoints_view') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="epTarget" class="form-label small text-secondary">Target *</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="epTarget" name="target_id" required>
+                                <option value="">Select target...</option>
+                                {% for t in targets %}
+                                <option value="{{ t.id }}">{{ t.name }} ({{ t.base_url }}){% if not t.authorization_confirmed %} [Unconfirmed]{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="epMethod" class="form-label small text-secondary">HTTP Method *</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="epMethod" name="http_method">
+                                {% for m in allowed_methods %}
+                                <option value="{{ m }}">{{ m }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="epCategory" class="form-label small text-secondary">Category</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="epCategory" name="category">
+                                {% for cat in allowed_categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-8">
+                            <label for="epUrl" class="form-label small text-secondary">Endpoint URL or Relative Path *</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="epUrl" name="endpoint_url" placeholder="/api/profile or http://localhost:3000/api/example" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="epPolicy" class="form-label small text-secondary">Intended Access Policy</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="epPolicy" name="access_policy">
+                                <option value="owner_only" selected>Owner Only (Private)</option>
+                                <option value="authenticated">Any Authenticated User</option>
+                                <option value="public">Public Endpoint</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="epParamName" class="form-label small text-secondary">Object ID Parameter Name</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="epParamName" name="parameter_name" placeholder="e.g. userId">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="epTestIds" class="form-label small text-secondary">Test IDs (Comma-separated, max {{ max_test_ids }})</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="epTestIds" name="test_ids" placeholder="e.g. 101, 102">
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label for="epQueryParams" class="form-label small text-secondary">Query Params (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="epQueryParams" name="query_params" rows="2" placeholder='{"include": "basic"}'></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="epPathParams" class="form-label small text-secondary">Path Params (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="epPathParams" name="path_params" rows="2" placeholder='{"id": "101"}'></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="epHeaders" class="form-label small text-secondary">Request Headers (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="epHeaders" name="headers" rows="2" placeholder='{"Accept": "application/json"}'></textarea>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="epBody" class="form-label small text-secondary">Request Body (JSON, optional)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="epBody" name="request_body" rows="2" placeholder='{"profileId": 101}'></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="epDescription" class="form-label small text-secondary">Description</label>
+                            <textarea class="form-control bg-dark text-light border-secondary" id="epDescription" name="description" rows="2" placeholder="Describe the endpoint purpose and expected authorization behavior."></textarea>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" {% if not targets %}disabled{% endif %}>
+                        <i class="bi bi-plus-lg me-1"></i> Add Endpoint to Inventory
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import JSON / CSV Form -->
+    <div class="col-lg-5">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-upload me-2 text-info"></i>Import Endpoints (JSON / CSV)
+            </div>
+            <div class="card-body d-flex flex-column justify-content-between">
+                <form method="POST" action="{{ url_for('import_endpoints_route') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="importTarget" class="form-label small text-secondary">Target *</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="importTarget" name="target_id" required>
+                            <option value="">Select target...</option>
+                            {% for t in targets %}
+                            <option value="{{ t.id }}">{{ t.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="importFile" class="form-label small text-secondary">Definition File (.json or .csv) *</label>
+                        <input class="form-control bg-dark text-light border-secondary" type="file" id="importFile" name="file" accept=".json,.csv" required>
+                    </div>
+
+                    <div class="p-3 rounded bg-dark border border-secondary-subtle small text-secondary mb-3">
+                        <div class="fw-semibold text-light mb-1">Supported Schema Fields:</div>
+                        <code>endpoint_url</code>, <code>http_method</code>, <code>parameter_name</code>, <code>test_ids</code>, <code>category</code>, <code>access_policy</code>, <code>description</code>.
+                        <div class="mt-2">All imported URLs are validated against the target origin and safe-scope policy (no external crawling).</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-outline-info w-100" {% if not targets %}disabled{% endif %}>
+                        <i class="bi bi-file-earmark-arrow-up me-1"></i> Import Endpoint Definitions
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Endpoint Inventory Table -->
+<div class="card cyber-card">
+    <div class="card-header cyber-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-table me-2 text-info"></i>Endpoint Inventory ({{ endpoints|length }})</span>
+        <form method="GET" action="{{ url_for('endpoints_view') }}" class="d-flex flex-wrap gap-2">
+            <input type="search" class="form-control form-control-sm bg-dark text-light border-secondary" name="q" value="{{ search_query }}" placeholder="Search URL, param, category..." style="width: 220px;">
+            <select class="form-select form-select-sm bg-dark text-light border-secondary" name="target_id" style="width: 170px;">
+                <option value="">All Targets</option>
+                {% for t in targets %}
+                <option value="{{ t.id }}" {% if selected_target_id == t.id %}selected{% endif %}>{{ t.name }}</option>
+                {% endfor %}
+            </select>
+            <select class="form-select form-select-sm bg-dark text-light border-secondary" name="http_method" style="width: 120px;">
+                <option value="">All Methods</option>
+                {% for m in allowed_methods %}
+                <option value="{{ m }}" {% if selected_method == m %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-info"><i class="bi bi-search"></i> Filter</button>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        {% if endpoints %}
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Endpoint URL</th>
+                        <th>Target</th>
+                        <th>Parameter &amp; Test IDs</th>
+                        <th>Category / Policy</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ep in endpoints %}
+                    <tr>
+                        <td>
+                            {% if ep.http_method in ['PUT', 'PATCH', 'DELETE'] %}
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{{ ep.http_method }}</span>
+                            {% else %}
+                            <span class="badge bg-info-subtle text-info border border-info-subtle">{{ ep.http_method }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <code class="small text-light">{{ ep.endpoint_url }}</code>
+                            {% if ep.description %}
+                            <div class="small text-secondary">{{ ep.description }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="small">{{ ep.target.name if ep.target else '-' }}</td>
+                        <td class="small">
+                            {% if ep.parameter_name %}
+                            <span class="badge bg-secondary">{{ ep.parameter_name }}</span>
+                            {% else %}
+                            <span class="text-secondary">None</span>
+                            {% endif %}
+                            {% if ep.test_ids_csv %}
+                            <div class="text-info mt-1">IDs: {{ ep.test_ids_csv }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="small">
+                            <div>{{ ep.category }}</div>
+                            <span class="text-secondary">{{ ep.access_policy }}</span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{{ url_for('request_testing_view', endpoint_id=ep.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Send Controlled Request">
+                                <i class="bi bi-send"></i>
+                            </a>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-info me-1 js-edit-endpoint"
+                                data-bs-toggle="modal"
+                                data-bs-target="#editEndpointModal"
+                                data-id="{{ ep.id }}"
+                                data-target-id="{{ ep.target_id }}"
+                                data-url="{{ ep.endpoint_url }}"
+                                data-method="{{ ep.http_method }}"
+                                data-param="{{ ep.parameter_name or '' }}"
+                                data-test-ids="{{ ep.test_ids_csv or '' }}"
+                                data-category="{{ ep.category }}"
+                                data-policy="{{ ep.access_policy }}"
+                                data-query="{{ ep.query_params_json }}"
+                                data-path="{{ ep.path_params_json }}"
+                                data-headers="{{ masked_headers_map.get(ep.id, '{}') }}"
+                                data-body="{{ ep.request_body or '' }}"
+                                data-description="{{ ep.description or '' }}"
+                            >
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('delete_endpoint_route', endpoint_id=ep.id) }}" class="d-inline js-confirm-delete" data-confirm="Delete endpoint '{{ ep.endpoint_url }}'?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-4 text-center text-secondary">
+            <i class="bi bi-diagram-3 fs-3 d-block mb-2 text-info"></i>
+            No endpoints match the current filter. Add an endpoint manually or import a JSON/CSV inventory file.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Edit Endpoint Modal -->
+<div class="modal fade" id="editEndpointModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content bg-dark text-light border-secondary">
+            <form method="POST" id="editEndpointForm">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title"><i class="bi bi-pencil-square me-2 text-info"></i>Edit Endpoint</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="editEpTarget" class="form-label small text-secondary">Target *</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="editEpTarget" name="target_id" required>
+                                {% for t in targets %}
+                                <option value="{{ t.id }}">{{ t.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="editEpMethod" class="form-label small text-secondary">HTTP Method</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="editEpMethod" name="http_method">
+                                {% for m in allowed_methods %}
+                                <option value="{{ m }}">{{ m }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="editEpCategory" class="form-label small text-secondary">Category</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="editEpCategory" name="category">
+                                {% for cat in allowed_categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-8">
+                            <label for="editEpUrl" class="form-label small text-secondary">Endpoint URL *</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="editEpUrl" name="endpoint_url" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="editEpPolicy" class="form-label small text-secondary">Access Policy</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="editEpPolicy" name="access_policy">
+                                <option value="owner_only">Owner Only</option>
+                                <option value="authenticated">Authenticated</option>
+                                <option value="public">Public</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="editEpParam" class="form-label small text-secondary">Parameter Name</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="editEpParam" name="parameter_name">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="editEpTestIds" class="form-label small text-secondary">Test IDs (max {{ max_test_ids }})</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="editEpTestIds" name="test_ids">
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label for="editEpQuery" class="form-label small text-secondary">Query Params (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="editEpQuery" name="query_params" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="editEpPath" class="form-label small text-secondary">Path Params (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="editEpPath" name="path_params" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="editEpHeaders" class="form-label small text-secondary">Headers (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="editEpHeaders" name="headers" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="editEpBody" class="form-label small text-secondary">Request Body (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="editEpBody" name="request_body" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="editEpDesc" class="form-label small text-secondary">Description</label>
+                            <textarea class="form-control bg-dark text-light border-secondary" id="editEpDesc" name="description" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Update Endpoint</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/endpoints.js') }}"></script>
+{% endblock %}

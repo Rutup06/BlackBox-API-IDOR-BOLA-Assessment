@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Parameter Testing | API Security Assessment Center{% endblock %}
+{% block page_heading %}Controlled Parameter Manipulation &amp; IDOR Testing{% endblock %}
+{% block page_subheading %}Compare authorized, cross-account, and unauthenticated responses across up to {{ max_test_ids }} configured object IDs{% endblock %}
+
+{% block content %}
+<div class="alert cyber-notice mb-4" role="alert">
+    <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-sliders text-info fs-4 mt-1"></i>
+        <div>
+            <strong>What this test does:</strong> Replaces the selected object identifier parameter (query or path) sequentially for up to <strong>{{ max_test_ids }} manual test IDs</strong> across Account A, Account B, and Unauthenticated sessions. Responses are compared by HTTP status code, JSON schema structure, returned owner IDs, response length, and user-specific fields—never assuming HTTP 200 alone proves IDOR.
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card cyber-card">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-play-circle me-2 text-info"></i>Configure Parameter IDOR Test Matrix</span>
+                <a href="{{ url_for('request_testing_view') }}" class="btn btn-sm btn-outline-info">Single Request Console</a>
+            </div>
+            <div class="card-body">
+                {% if not endpoints %}
+                <div class="alert alert-warning mb-0">
+                    No API endpoints configured yet. <a href="{{ url_for('endpoints_view') }}" class="alert-link">Add an endpoint</a> first.
+                </div>
+                {% else %}
+                <form method="POST" action="{{ url_for('parameter_testing_view') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="paramEndpoint" class="form-label small text-secondary">Target Endpoint *</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="paramEndpoint" name="endpoint_id" required>
+                            <option value="">Select an authorized endpoint...</option>
+                            {% for ep in endpoints %}
+                            <option
+                                value="{{ ep.id }}"
+                                data-param="{{ ep.parameter_name or '' }}"
+                                data-test-ids="{{ ep.test_ids_csv or '' }}"
+                            >
+                                [{{ ep.http_method }}] {{ ep.endpoint_url }} ({{ ep.access_policy }}){% if not ep.target.authorization_confirmed %} [Unconfirmed]{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label for="paramName" class="form-label small text-secondary">Object ID Parameter Name *</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="paramName" name="parameter_name" placeholder="e.g. userId" required>
+                            <div class="form-text text-secondary">Example: <code>userId</code> or <code>orderId</code></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="paramTestIds" class="form-label small text-secondary">Manual Test IDs (max {{ max_test_ids }}) *</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="paramTestIds" name="test_ids" placeholder="101, 102" required>
+                            <div class="form-text text-secondary">Comma-separated synthetic IDs</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="paramLocation" class="form-label small text-secondary">Location</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="paramLocation" name="param_location">
+                                <option value="auto" selected>Auto-detect</option>
+                                <option value="query">Query (?param=)</option>
+                                <option value="path">Path ({param})</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="accountA" class="form-label small text-secondary">Test Account A</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="accountA" name="account_a_id">
+                                <option value="">None</option>
+                                {% for acct in accounts %}
+                                <option value="{{ acct.id }}">{{ acct.label }} (Owner: {{ acct.expected_owner_id or 'unset' }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="accountB" class="form-label small text-secondary">Test Account B</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="accountB" name="account_b_id">
+                                <option value="">None</option>
+                                {% for acct in accounts %}
+                                <option value="{{ acct.id }}">{{ acct.label }} (Owner: {{ acct.expected_owner_id or 'unset' }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3 align-items-center">
+                        <div class="col-md-4">
+                            <label for="requestDelay" class="form-label small text-secondary">Request Delay (seconds)</label>
+                            <input type="number" step="0.1" min="0" max="5" class="form-control bg-dark text-light border-secondary" id="requestDelay" name="request_delay" value="{{ default_delay }}">
+                        </div>
+                        <div class="col-md-8 pt-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="includeUnauth" name="include_unauthenticated" value="1" checked>
+                                <label class="form-check-label small text-light" for="includeUnauth">
+                                    Include Unauthenticated baseline request
+                                </label>
+                            </div>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" id="paramAllowDestructive" name="allow_destructive" value="1">
+                                <label class="form-check-label small text-warning" for="paramAllowDestructive">
+                                    Allow destructive HTTP method (PUT / PATCH / DELETE)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-check mb-3 p-3 rounded border border-info-subtle bg-dark">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" id="confirmParamTest" name="confirm_execution" value="1" required>
+                        <label class="form-check-label small text-light" for="confirmParamTest">
+                            I confirm this controlled parameter test targets an authorized local/private lab and respects safe rate limits.
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-play-fill me-1"></i> Start Parameter Test
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card cyber-card mb-3">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-shield-lock me-2 text-info"></i>Safe Testing Guardrails
+            </div>
+            <div class="card-body small text-secondary">
+                <ul class="mb-0 ps-3">
+                    <li><strong>ID Cap:</strong> Maximum <strong>{{ max_test_ids }}</strong> manual IDs per run (no automated sequential enumeration).</li>
+                    <li><strong>Sequential Pacing:</strong> Polite delay enforced between requests; no concurrent flooding.</li>
+                    <li><strong>Auto-Abort:</strong> Stops automatically after <strong>{{ max_errors }}</strong> consecutive transport/5xx or HTTP 429 rate-limit responses.</li>
+                    <li><strong>Context-Aware:</strong> Compares status, JSON schema, returned owner IDs, and endpoint policy.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card cyber-card">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-clock-history me-2 text-info"></i>Recent Parameter Test Runs
+            </div>
+            <div class="card-body p-0">
+                {% if recent_runs %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Run</th>
+                                <th>Endpoint</th>
+                                <th>Status</th>
+                                <th class="text-end">View</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for run in recent_runs %}
+                            <tr>
+                                <td>#{{ run.id }}</td>
+                                <td class="small text-truncate" style="max-width: 170px;">{{ run.endpoint.endpoint_url if run.endpoint else '-' }}</td>
+                                <td><span class="badge bg-info-subtle text-info">{{ run.status }}</span></td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('test_run_detail_view', run_id=run.id) }}" class="btn btn-sm btn-outline-info">Results</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-secondary small">
+                    No parameter manipulation runs executed yet.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/parameter_testing.js') }}"></script>
+{% endblock %}

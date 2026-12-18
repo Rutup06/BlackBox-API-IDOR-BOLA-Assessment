@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}Vulnerability Findings | API Security Assessment Center{% endblock %}
+{% block page_heading %}Vulnerability Findings &amp; Evidence{% endblock %}
+{% block page_subheading %}Review confirmed IDOR/BOLA vulnerabilities, potential weaknesses, and verification statuses{% endblock %}
+
+{% block content %}
+<div class="card cyber-card mb-4">
+    <div class="card-header cyber-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-funnel me-2 text-info"></i>Filter Findings ({{ findings|length }})</span>
+        <form method="GET" action="{{ url_for('findings_view') }}" class="d-flex flex-wrap gap-2">
+            <input type="search" class="form-control form-control-sm bg-dark text-light border-secondary" name="q" value="{{ search_query }}" placeholder="Search title, endpoint, param..." style="width: 220px;">
+            <select class="form-select form-select-sm bg-dark text-light border-secondary" name="severity" style="width: 140px;">
+                <option value="">All Severities</option>
+                {% for sev in severities %}
+                <option value="{{ sev }}" {% if selected_severity == sev %}selected{% endif %}>{{ sev }}</option>
+                {% endfor %}
+            </select>
+            <select class="form-select form-select-sm bg-dark text-light border-secondary" name="vulnerability_type" style="width: 210px;">
+                <option value="">All Types</option>
+                {% for vt in vuln_types %}
+                <option value="{{ vt }}" {% if selected_type == vt %}selected{% endif %}>{{ vt }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-info"><i class="bi bi-search"></i> Filter</button>
+        </form>
+    </div>
+</div>
+
+{% if findings %}
+    {% for finding in findings %}
+    <div class="card cyber-card mb-3 {% if finding.vulnerability_type == 'Confirmed IDOR/BOLA' %}border-danger-subtle{% elif finding.vulnerability_type == 'Potential IDOR/BOLA' %}border-warning-subtle{% endif %}">
+        <div class="card-header cyber-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                {% if finding.severity in ['Critical', 'High'] %}
+                <span class="badge bg-danger me-2">{{ finding.severity }}</span>
+                {% elif finding.severity == 'Medium' %}
+                <span class="badge bg-warning text-dark me-2">{{ finding.severity }}</span>
+                {% else %}
+                <span class="badge bg-info-subtle text-info me-2">{{ finding.severity }}</span>
+                {% endif %}
+                <strong class="text-light">{{ finding.title }}</strong>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-dark border border-info-subtle text-info">{{ finding.vulnerability_type }}</span>
+                <span class="badge bg-secondary">{{ finding.verification_status }}</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 small mb-3">
+                <div class="col-md-4">
+                    <span class="text-secondary">Endpoint:</span><br>
+                    <code class="text-info">{{ finding.http_method or '' }} {{ finding.endpoint.endpoint_url if finding.endpoint else '-' }}</code>
+                </div>
+                <div class="col-md-2">
+                    <span class="text-secondary">Parameter:</span><br>
+                    <code>{{ finding.parameter_name or '-' }}</code>
+                </div>
+                <div class="col-md-2">
+                    <span class="text-secondary">Test Account:</span><br>
+                    <span>{{ finding.test_account or '-' }}</span>
+                </div>
+                <div class="col-md-2">
+                    <span class="text-secondary">Expected vs Actual Owner:</span><br>
+                    <code>{{ finding.expected_owner or '-' }} &rarr; {{ finding.actual_owner or '-' }}</code>
+                </div>
+                <div class="col-md-2">
+                    <span class="text-secondary">HTTP Status:</span><br>
+                    <span>{{ finding.http_status_code or '-' }}</span>
+                </div>
+            </div>
+
+            <p class="small text-light mb-3">{{ finding.description }}</p>
+
+            <div class="row g-3 small mb-3">
+                <div class="col-lg-6">
+                    <div class="text-secondary fw-semibold mb-1">Sanitized Evidence</div>
+                    <pre class="bg-dark border border-secondary rounded p-2 text-light mb-0" style="white-space: pre-wrap;">{{ finding.evidence or 'No evidence recorded.' }}</pre>
+                </div>
+                <div class="col-lg-6">
+                    <div class="text-secondary fw-semibold mb-1">Reproduction Steps</div>
+                    <pre class="bg-dark border border-secondary rounded p-2 text-light mb-0" style="white-space: pre-wrap;">{{ finding.reproduction_steps or 'N/A' }}</pre>
+                </div>
+            </div>
+
+            {% set curls = curl_map.get(finding.id) %}
+            {% if curls %}
+            <div class="row g-3 small mb-3">
+                <div class="col-lg-6">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-secondary fw-semibold">Sanitized cURL (Authenticated)</span>
+                        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2 js-copy-curl" data-copy-target="curl-auth-{{ finding.id }}">
+                            <i class="bi bi-clipboard me-1"></i>Copy
+                        </button>
+                    </div>
+                    <pre id="curl-auth-{{ finding.id }}" class="bg-dark border border-secondary rounded p-2 text-info mb-0 font-monospace" style="white-space: pre-wrap;">{{ curls.authenticated }}</pre>
+                </div>
+                <div class="col-lg-6">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-secondary fw-semibold">Sanitized cURL (Unauthenticated)</span>
+                        <button type="button" class="btn btn-sm btn-outline-info py-0 px-2 js-copy-curl" data-copy-target="curl-unauth-{{ finding.id }}">
+                            <i class="bi bi-clipboard me-1"></i>Copy
+                        </button>
+                    </div>
+                    <pre id="curl-unauth-{{ finding.id }}" class="bg-dark border border-secondary rounded p-2 text-info mb-0 font-monospace" style="white-space: pre-wrap;">{{ curls.unauthenticated }}</pre>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="row g-3 small mb-3">
+                <div class="col-lg-6">
+                    <div class="text-secondary fw-semibold mb-1">Impact &amp; CVSS 3.1 Assessment</div>
+                    <div class="p-2 bg-dark border border-secondary rounded">
+                        <div>{{ finding.impact or '-' }}</div>
+                        {% if finding.cvss_score is not none %}
+                        <div class="mt-2 text-info"><strong>CVSS 3.1:</strong> {{ finding.cvss_score }} (<code>{{ finding.cvss_vector }}</code>)</div>
+                        {% endif %}
+                        {% if finding.cvss_justification %}
+                        <div class="mt-1 text-secondary">{{ finding.cvss_justification }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <div class="text-secondary fw-semibold mb-1">Recommended Remediation</div>
+                    <pre class="bg-dark border border-secondary rounded p-2 text-light mb-0" style="white-space: pre-wrap;">{{ finding.remediation or '-' }}</pre>
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top border-secondary-subtle">
+                <form method="POST" action="{{ url_for('update_finding_status_route', finding_id=finding.id) }}" class="d-flex align-items-center gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="status-{{ finding.id }}" class="small text-secondary mb-0">Verification Status:</label>
+                    <select class="form-select form-select-sm bg-dark text-light border-secondary" id="status-{{ finding.id }}" name="verification_status" style="width: 160px;">
+                        {% for st in verification_statuses %}
+                        <option value="{{ st }}" {% if finding.verification_status == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-info">Update Status</button>
+                </form>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url_for('cvss_calculator_view', finding_id=finding.id) }}" class="btn btn-sm btn-outline-info">
+                        <i class="bi bi-calculator me-1"></i>CVSS 3.1
+                    </a>
+                    <form method="POST" action="{{ url_for('generate_finding_disclosure_route', finding_id=finding.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-shield-exclamation me-1"></i>Disclosure Report
+                        </button>
+                    </form>
+                    {% if finding.test_run_id %}
+                    <a href="{{ url_for('test_run_detail_view', run_id=finding.test_run_id) }}" class="btn btn-sm btn-outline-secondary">
+                        Inspect Run #{{ finding.test_run_id }}
+                    </a>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('delete_finding_route', finding_id=finding.id) }}" class="d-inline js-confirm-delete" data-confirm="Delete finding '{{ finding.title }}'?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Delete</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="card cyber-card">
+        <div class="card-body p-4 text-center text-secondary">
+            <i class="bi bi-shield-check fs-3 d-block mb-2 text-info"></i>
+            No vulnerability findings match the current filter. Run Parameter Testing or Authentication Testing to evaluate endpoints.
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/findings.js') }}"></script>
+{% endblock %}

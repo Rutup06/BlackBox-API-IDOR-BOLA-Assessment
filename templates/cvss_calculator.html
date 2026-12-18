@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}CVSS 3.1 Calculator | API Security Assessment Center{% endblock %}
+{% block page_heading %}Official CVSS 3.1 Base Score Calculator{% endblock %}
+{% block page_subheading %}Calculate metric-driven CVSS 3.1 scores with explicit per-metric explanations and justifications{% endblock %}
+
+{% block content %}
+<div class="alert cyber-notice mb-4" role="alert">
+    <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-calculator text-info fs-4 mt-1"></i>
+        <div>
+            <strong>Metric-Driven Scoring Policy:</strong> Every CVSS 3.1 score and severity level is computed strictly from the official FIRST.org CVSS v3.1 Base Score specification. Select all 8 metrics and document a justification for each metric before applying the score to a finding.
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card cyber-card">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-sliders2 me-2 text-info"></i>CVSS 3.1 Base Metrics &amp; Justifications</span>
+                {% if selected_finding %}
+                <span class="badge bg-info-subtle text-info">Linked Finding #{{ selected_finding.id }}</span>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('cvss_calculator_view') }}" id="cvssForm">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="findingSelect" class="form-label small text-secondary">Apply Score to Finding (Optional)</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="findingSelect" name="finding_id">
+                            <option value="">Standalone Calculation (Do not overwrite finding)</option>
+                            {% for f in findings %}
+                            <option value="{{ f.id }}" {% if selected_finding and selected_finding.id == f.id %}selected{% endif %}>
+                                #{{ f.id }} — {{ f.title }} ({{ f.severity }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-3">
+                        {% for code in metric_order %}
+                        {% set defn = metric_definitions[code] %}
+                        <div class="col-md-6">
+                            <div class="p-3 rounded bg-dark border border-secondary h-100">
+                                <label for="metric-{{ code }}" class="form-label small fw-semibold text-light mb-1">
+                                    {{ defn.name }} (<code>{{ code }}</code>)
+                                </label>
+                                <select
+                                    class="form-select form-select-sm bg-dark text-light border-secondary mb-2 js-cvss-metric"
+                                    id="metric-{{ code }}"
+                                    name="{{ code }}"
+                                    data-code="{{ code }}"
+                                >
+                                    {% for opt_code, opt_tuple in defn.options.items() %}
+                                    <option
+                                        value="{{ opt_code }}"
+                                        data-explanation="{{ opt_tuple[2] }}"
+                                        {% if selections[code] == opt_code %}selected{% endif %}
+                                    >
+                                        {{ opt_tuple[0] }} ({{ opt_code }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="small text-info mb-2 js-metric-explanation" id="exp-{{ code }}">
+                                    {{ defn.options[selections[code]][2] }}
+                                </div>
+                                <label for="just-{{ code }}" class="form-label small text-secondary mb-1">Justification for {{ code }} *</label>
+                                <textarea
+                                    class="form-control form-control-sm bg-dark text-light border-secondary"
+                                    id="just-{{ code }}"
+                                    name="just_{{ code }}"
+                                    rows="2"
+                                    placeholder="Explain why this metric value applies..."
+                                    required
+                                >{{ justifications[code] }}</textarea>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mt-4">
+                        <button type="submit" name="action" value="calculate" class="btn btn-outline-info">
+                            <i class="bi bi-calculator me-1"></i> Calculate &amp; Verify Score
+                        </button>
+                        <button type="submit" name="action" value="save_to_finding" class="btn btn-primary" {% if not findings %}disabled{% endif %}>
+                            <i class="bi bi-save me-1"></i> Save Score &amp; Justification to Finding
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card cyber-card mb-3">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-speedometer me-2 text-info"></i>Calculated CVSS 3.1 Result
+            </div>
+            <div class="card-body">
+                <div class="d-flex align-items-baseline justify-content-between mb-2">
+                    <div>
+                        <div class="small text-secondary">Base Score</div>
+                        <div class="display-5 fw-bold text-light" id="cvssLiveScore">{{ "%.1f"|format(result.base_score) }}</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="small text-secondary">Severity Level</div>
+                        <span
+                            id="cvssLiveSeverity"
+                            class="badge fs-6 {% if result.severity == 'Critical' %}bg-danger{% elif result.severity == 'High' %}bg-danger-subtle text-danger border border-danger-subtle{% elif result.severity == 'Medium' %}bg-warning text-dark{% elif result.severity == 'Low' %}bg-info-subtle text-info{% else %}bg-secondary{% endif %}"
+                        >
+                            {{ result.severity }}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="small text-secondary mb-1">CVSS 3.1 Vector String</div>
+                    <div class="input-group input-group-sm">
+                        <input type="text" class="form-control bg-dark text-info border-secondary font-monospace" id="cvssLiveVector" value="{{ result.vector_string }}" readonly>
+                        <button class="btn btn-outline-info js-copy-btn" type="button" data-copy-target="cvssLiveVector">
+                            <i class="bi bi-clipboard"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <div class="row g-2 small text-center mb-3">
+                    <div class="col-6">
+                        <div class="p-2 bg-dark rounded border border-secondary">
+                            <div class="text-secondary">Impact Subscore</div>
+                            <div class="fw-bold text-light" id="cvssLiveImpact">{{ result.impact_subscore }}</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 bg-dark rounded border border-secondary">
+                            <div class="text-secondary">Exploitability</div>
+                            <div class="fw-bold text-light" id="cvssLiveExploit">{{ result.exploitability_subscore }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="small text-secondary fw-semibold mb-2">Selected Metric Breakdown</div>
+                <ul class="list-group list-group-flush small">
+                    {% for m in result.metrics %}
+                    <li class="list-group-item bg-transparent text-light border-secondary px-0 py-2">
+                        <div class="d-flex justify-content-between">
+                            <strong>{{ m.name }} (<code>{{ m.code }}:{{ m.value }}</code>)</strong>
+                            <span class="text-info">{{ m.label }}</span>
+                        </div>
+                        <div class="text-secondary mt-1"><em>Explanation:</em> {{ m.explanation }}</div>
+                        <div class="text-light mt-1"><em>Justification:</em> {{ m.justification }}</div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/cvss_calculator.js') }}"></script>
+{% endblock %}

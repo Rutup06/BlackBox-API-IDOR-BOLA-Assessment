@@ -1,0 +1,139 @@
+:root {
+    --cyber-bg: #070d1a;
+    --cyber-surface: #0f172a;
+    --cyber-card: #131f38;
+    --cyber-border: #233554;
+    --cyber-accent: #38bdf8;
+    --cyber-accent-strong: #2563eb;
+    --cyber-text-muted: #94a3b8;
+}
+
+.cyber-body {
+    background-color: var(--cyber-bg);
+    color: #e2e8f0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.cyber-sidebar {
+    width: 260px;
+    min-height: 100vh;
+    background-color: var(--cyber-surface);
+    border-right: 1px solid var(--cyber-border);
+    transition: transform 0.2s ease-in-out;
+}
+
+.brand-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--cyber-accent-strong), var(--cyber-accent));
+    color: #071122;
+    font-size: 1.2rem;
+}
+
+.text-accent {
+    color: var(--cyber-accent);
+}
+
+.border-cyber {
+    border-color: var(--cyber-border) !important;
+}
+
+.cyber-sidebar .nav-link {
+    color: #cbd5e1;
+    border-radius: 8px;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.92rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cyber-sidebar .nav-link:hover {
+    background-color: rgba(56, 189, 248, 0.12);
+    color: #ffffff;
+}
+
+.cyber-sidebar .nav-link.active {
+    background: linear-gradient(90deg, rgba(37, 99, 235, 0.85), rgba(56, 189, 248, 0.25));
+    color: #ffffff;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.cyber-topbar {
+    background-color: var(--cyber-surface);
+    border-bottom: 1px solid var(--cyber-border);
+}
+
+.cyber-footer {
+    background-color: var(--cyber-surface);
+    border-top: 1px solid var(--cyber-border);
+}
+
+.cyber-notice {
+    background-color: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #e2e8f0;
+}
+
+.cyber-card {
+    background-color: var(--cyber-card);
+    border: 1px solid var(--cyber-border);
+    border-radius: 10px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+}
+
+.cyber-card-header {
+    background-color: rgba(15, 23, 42, 0.7);
+    border-bottom: 1px solid var(--cyber-border);
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: #f8fafc;
+}
+
+.stat-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--cyber-text-muted);
+}
+
+.stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #f8fafc;
+}
+
+.chart-container {
+    position: relative;
+    height: 230px;
+}
+
+.cyber-table {
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--cyber-border);
+}
+
+.cyber-table thead th {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--cyber-text-muted);
+    border-bottom-color: var(--cyber-border);
+}
+
+@media (max-width: 991.98px) {
+    .cyber-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        z-index: 1045;
+        transform: translateX(-100%);
+    }
+
+    .cyber-sidebar.show {
+        transform: translateX(0);
+    }
+}

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}HTTP Request Testing Console | API Security Assessment Center{% endblock %}
+{% block page_heading %}HTTP Request Testing Console{% endblock %}
+{% block page_subheading %}Send controlled single HTTP requests using encrypted test account sessions{% endblock %}
+
+{% block content %}
+<div class="alert cyber-notice mb-4" role="alert">
+    <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-info-circle-fill text-info fs-4 mt-1"></i>
+        <div>
+            <strong>What this test does:</strong> Executes a single controlled HTTP request to an authorized endpoint using either an unauthenticated session or a stored synthetic test account (Bearer token, Cookie, or custom header). Credentials are decrypted only in memory during the request and masked in all stored evidence and logs.
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card cyber-card">
+            <div class="card-header cyber-card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-send me-2 text-info"></i>Configure Controlled Request</span>
+                <a href="{{ url_for('results_list_view') }}" class="btn btn-sm btn-outline-info">
+                    <i class="bi bi-list-check me-1"></i> View Past Results
+                </a>
+            </div>
+            <div class="card-body">
+                {% if not endpoints %}
+                <div class="alert alert-warning mb-0">
+                    No API endpoints available yet. <a href="{{ url_for('endpoints_view') }}" class="alert-link">Add an endpoint</a> first.
+                </div>
+                {% else %}
+                <form method="POST" action="{{ url_for('request_testing_view') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="mb-3">
+                        <label for="reqEndpoint" class="form-label small text-secondary">Target Endpoint *</label>
+                        <select class="form-select bg-dark text-light border-secondary" id="reqEndpoint" name="endpoint_id" required>
+                            <option value="">Select an authorized endpoint...</option>
+                            {% for ep in endpoints %}
+                            <option value="{{ ep.id }}" {% if selected_endpoint_id == ep.id %}selected{% endif %}>
+                                [{{ ep.http_method }}] {{ ep.endpoint_url }} — {{ ep.target.name }}{% if not ep.target.authorization_confirmed %} [Target Unconfirmed]{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="form-text text-secondary">Example: <code>[GET] http://localhost:5001/api/profile</code></div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="reqAccount" class="form-label small text-secondary">Test Identity / Session</label>
+                            <select class="form-select bg-dark text-light border-secondary" id="reqAccount" name="test_account_id">
+                                <option value="">Unauthenticated (No Credentials)</option>
+                                {% for acct in accounts %}
+                                <option value="{{ acct.id }}">
+                                    {{ acct.label }} ({{ acct.auth_type }}{% if acct.expected_owner_id %}, Owner ID: {{ acct.expected_owner_id }}{% endif %})
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text text-secondary">Manage encrypted test accounts on the <a href="{{ url_for('targets_view') }}" class="text-info">Targets page</a>.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="reqObjectId" class="form-label small text-secondary">Reference Object ID (Optional)</label>
+                            <input type="text" class="form-control bg-dark text-light border-secondary" id="reqObjectId" name="object_id" placeholder="e.g. 101">
+                            <div class="form-text text-secondary">Recorded alongside evidence for traceability.</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="reqQueryOverride" class="form-label small text-secondary">Query Parameter Override (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="reqQueryOverride" name="query_override" rows="2" placeholder='{"userId": "101"}'></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="reqBodyOverride" class="form-label small text-secondary">Request Body Override (JSON)</label>
+                            <textarea class="form-control bg-dark text-light border-secondary font-monospace small" id="reqBodyOverride" name="body_override" rows="2" placeholder='{"userId": 101}'></textarea>
+                        </div>
+                    </div>
+
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="allowDestructive" name="allow_destructive" value="1">
+                        <label class="form-check-label small text-warning" for="allowDestructive">
+                            Allow destructive HTTP method (PUT / PATCH / DELETE) if endpoint uses one
+                        </label>
+                    </div>
+
+                    <div class="form-check mb-3 p-3 rounded border border-info-subtle bg-dark">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" id="confirmRun" name="confirm_execution" value="1" required>
+                        <label class="form-check-label small text-light" for="confirmRun">
+                            I confirm this single request targets an authorized local or private-lab system.
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-play-fill me-1"></i> Start Test Request
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card cyber-card h-100">
+            <div class="card-header cyber-card-header">
+                <i class="bi bi-clock-history me-2 text-info"></i>Recent Request Runs
+            </div>
+            <div class="card-body p-0">
+                {% if recent_runs %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0 cyber-table">
+                        <thead>
+                            <tr>
+                                <th>Run</th>
+                                <th>Endpoint</th>
+                                <th>Status</th>
+                                <th class="text-end">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for run in recent_runs %}
+                            <tr>
+                                <td>#{{ run.id }}</td>
+                                <td class="small text-truncate" style="max-width: 190px;" title="{{ run.endpoint.endpoint_url if run.endpoint else '' }}">
+                                    {{ run.endpoint.endpoint_url if run.endpoint else '-' }}
+                                </td>
+                                <td><span class="badge bg-info-subtle text-info">{{ run.status }}</span></td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('test_run_detail_view', run_id=run.id) }}" class="btn btn-sm btn-outline-info">Inspect</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-4 text-center text-secondary">
+                    No request test runs recorded yet.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
